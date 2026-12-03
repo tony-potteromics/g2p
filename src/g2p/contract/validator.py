@@ -18,17 +18,17 @@ from g2p.contract.schema import (
     EDGE_ENDPOINT_TYPES,
     EDGE_LAYERS_V1,
     EDGE_ROW_MODELS,
-    GENE_FEATURES_COLUMNS,
     LABELS_COLUMNS,
-    NODES_COLUMNS,
+    NODE_COLUMNS,
+    NODE_ROW_MODELS,
+    NODE_TYPES_V1,
     ORTHOLOGS_COLUMNS,
     REACTOME_HUMAN_RE,
     REACTOME_MOUSE_RE,
     SPECIES,
-    GeneFeatureRow,
+    GeneNodeRow,
     LabelRow,
     Manifest,
-    NodeRow,
     OrthologRow,
     PhenotypeClassRow,
 )
@@ -240,27 +240,41 @@ def validate_snapshot(
     class_ids = {r.class_id for r in class_rows}
     summary["n_classes"] = len(class_rows)
 
-    # 2. Per-species nodes & edges
+    # 2. Per-species typed node tables & edges
     nodes_by_species: dict[str, dict[str, set[str]]] = {}
+    gene_rows_by_species: dict[str, list[GeneNodeRow]] = {}
     for sp in SPECIES:
-        node_rows = _parse_table(
-            root,
-            f"{sp}/nodes.tsv",
-            NODES_COLUMNS,
-            NodeRow.from_tsv_row,
-            lambda r: r.id,
-            errors,
-        )
         typed_ids: dict[str, set[str]] = defaultdict(set)
+        seen_all_node_ids: set[str] = set()
         pathway_re = REACTOME_HUMAN_RE if sp == "human" else REACTOME_MOUSE_RE
-        for idx, node in enumerate(node_rows, start=2):
-            if node.type == "pathway" and not pathway_re.fullmatch(node.id):
-                errors.append(
-                    f"{sp}/nodes.tsv:{idx}: pathway node {node.id!r} invalid for species {sp!r}"
-                )
-            typed_ids[node.type].add(node.id)
+
+        for ntype in NODE_TYPES_V1:
+            rel_node = f"{sp}/nodes/{ntype}.tsv"
+            node_model = NODE_ROW_MODELS[ntype]
+            rows = _parse_table(
+                root,
+                rel_node,
+                NODE_COLUMNS[ntype],
+                node_model.from_tsv_row,  # type: ignore[attr-defined]
+                lambda r: r.id,
+                errors,
+            )
+            for idx, node in enumerate(rows, start=2):
+                if node.id in seen_all_node_ids:
+                    errors.append(
+                        f"{rel_node}:{idx}: node id {node.id!r} duplicated across {sp}/nodes/"
+                    )
+                seen_all_node_ids.add(node.id)
+                if ntype == "pathway" and not pathway_re.fullmatch(node.id):
+                    errors.append(
+                        f"{rel_node}:{idx}: pathway node {node.id!r} invalid for species {sp!r}"
+                    )
+                typed_ids[ntype].add(node.id)
+            if ntype == "gene":
+                gene_rows_by_species[sp] = rows  # type: ignore[assignment]
+            summary[f"{sp}_nodes_{ntype}"] = len(typed_ids[ntype])
+
         nodes_by_species[sp] = typed_ids
-        summary[f"{sp}_genes"] = len(typed_ids["gene"])
 
         for layer in EDGE_LAYERS_V1:
             rel_edge = f"{sp}/edges/{layer}.tsv"
@@ -280,12 +294,12 @@ def validate_snapshot(
                 if edge.source_id not in src_pool:
                     errors.append(
                         f"{rel_edge}:{idx}: source_id {edge.source_id!r} not in "
-                        f"{sp}/nodes.tsv ({src_type})"
+                        f"{sp}/nodes/{src_type}.tsv"
                     )
                 if edge.target_id not in dst_pool:
                     errors.append(
                         f"{rel_edge}:{idx}: target_id {edge.target_id!r} not in "
-                        f"{sp}/nodes.tsv ({dst_type})"
+                        f"{sp}/nodes/{dst_type}.tsv"
                     )
             summary[f"{sp}_edges_{layer}"] = len(edge_rows)
 
@@ -309,12 +323,12 @@ def validate_snapshot(
         if orth.human_gene_id not in human_genes:
             errors.append(
                 f"cross_species/orthologs.tsv:{idx}: human_gene_id {orth.human_gene_id!r} "
-                "not in human/nodes.tsv"
+                "not in human/nodes/gene.tsv"
             )
         if orth.mouse_gene_id not in mouse_genes:
             errors.append(
                 f"cross_species/orthologs.tsv:{idx}: mouse_gene_id {orth.mouse_gene_id!r} "
-                "not in mouse/nodes.tsv"
+                "not in mouse/nodes/gene.tsv"
             )
         human_partners[orth.human_gene_id].add(orth.mouse_gene_id)
         mouse_partners[orth.mouse_gene_id].add(orth.human_gene_id)
@@ -333,95 +347,74 @@ def validate_snapshot(
             )
     summary["n_ortholog_pairs"] = len(ortholog_rows)
 
-    # 4. Per-species gene_features & labels
+    # 4. Per-species gene biological/bias features & labels
     for sp in SPECIES:
-        rel_feat = f"{sp}/gene_features.tsv"
-        feat_rows: list[GeneFeatureRow] = _parse_table(
-            root,
-            rel_feat,
-            GENE_FEATURES_COLUMNS,
-            GeneFeatureRow.from_tsv_row,
-            lambda r: r.gene_id,
-            errors,
-        )
+        rel_gene = f"{sp}/nodes/gene.tsv"
         sp_genes = nodes_by_species[sp]["gene"]
-        feat_gene_ids = {r.gene_id for r in feat_rows}
-        missing_feats = sorted(sp_genes - feat_gene_ids)
-        extra_feats = sorted(feat_gene_ids - sp_genes)
-        if missing_feats:
-            errors.append(
-                f"{rel_feat}: missing feature rows for {len(missing_feats)} gene(s), "
-                f"e.g. {missing_feats[:5]}"
-            )
-        if extra_feats:
-            errors.append(
-                f"{rel_feat}: unknown gene_id(s) not in {sp}/nodes.tsv: {extra_feats[:5]}"
-            )
-
         partners_map = human_partners if sp == "human" else mouse_partners
         types_map = orth_types_by_human if sp == "human" else orth_types_by_mouse
 
-        for idx, feat in enumerate(feat_rows, start=2):
-            partners = partners_map.get(feat.gene_id, set())
+        for idx, gene in enumerate(gene_rows_by_species[sp], start=2):
+            partners = partners_map.get(gene.id, set())
             expected_has_orth = bool(partners)
-            if feat.has_ortholog != expected_has_orth:
+            if gene.has_ortholog != expected_has_orth:
                 errors.append(
-                    f"{rel_feat}:{idx}: has_ortholog={feat.has_ortholog} conflicts with "
+                    f"{rel_gene}:{idx}: has_ortholog={gene.has_ortholog} conflicts with "
                     f"orthologs.tsv ({expected_has_orth})"
                 )
-            if feat.n_orthologs != len(partners):
+            if gene.n_orthologs != len(partners):
                 errors.append(
-                    f"{rel_feat}:{idx}: n_orthologs={feat.n_orthologs} != {len(partners)}"
+                    f"{rel_gene}:{idx}: n_orthologs={gene.n_orthologs} != {len(partners)}"
                 )
             if not partners:
                 exp_orth_type = "none"
             else:
-                pair_types = types_map[feat.gene_id]
+                pair_types = types_map[gene.id]
                 exp_orth_type = next(iter(pair_types)) if len(pair_types) == 1 else "many:many"
-            if feat.orthology_type != exp_orth_type:
+            if gene.orthology_type != exp_orth_type:
                 errors.append(
-                    f"{rel_feat}:{idx}: orthology_type={feat.orthology_type!r} != {exp_orth_type!r}"
+                    f"{rel_gene}:{idx}: orthology_type={gene.orthology_type!r} != {exp_orth_type!r}"
                 )
 
             if sp == "human":
                 if any(
                     v is not None
                     for v in (
-                        feat.impc_viability,
-                        feat.impc_status,
-                        feat.impc_n_procedures_successful,
-                        feat.impc_n_top_mp_assayed,
+                        gene.impc_viability,
+                        gene.impc_status,
+                        gene.impc_n_procedures_successful,
+                        gene.impc_n_top_mp_assayed,
                     )
                 ):
-                    errors.append(f"{rel_feat}:{idx}: human row must leave IMPC fields empty")
+                    errors.append(f"{rel_gene}:{idx}: human row must leave IMPC fields empty")
             else:
                 if any(
                     v is not None
                     for v in (
-                        feat.gnomad_pli,
-                        feat.gnomad_loeuf,
-                        feat.gnomad_lof_oe,
-                        feat.gnomad_mis_oe,
-                        feat.gnomad_mis_z,
-                        feat.gnomad_syn_z,
+                        gene.gnomad_pli,
+                        gene.gnomad_loeuf,
+                        gene.gnomad_lof_oe,
+                        gene.gnomad_mis_oe,
+                        gene.gnomad_mis_z,
+                        gene.gnomad_syn_z,
                     )
                 ):
-                    errors.append(f"{rel_feat}:{idx}: mouse row must leave gnomAD fields empty")
-                if feat.impc_status is None:
-                    errors.append(f"{rel_feat}:{idx}: mouse row requires impc_status")
-                if feat.impc_n_procedures_successful is None or feat.impc_n_top_mp_assayed is None:
+                    errors.append(f"{rel_gene}:{idx}: mouse row must leave gnomAD fields empty")
+                if gene.impc_status is None:
+                    errors.append(f"{rel_gene}:{idx}: mouse row requires impc_status")
+                if gene.impc_n_procedures_successful is None or gene.impc_n_top_mp_assayed is None:
                     errors.append(
-                        f"{rel_feat}:{idx}: mouse row requires impc_n_procedures_successful "
+                        f"{rel_gene}:{idx}: mouse row requires impc_n_procedures_successful "
                         "and impc_n_top_mp_assayed"
                     )
-                if feat.impc_status == "not_phenotyped":
+                if gene.impc_status == "not_phenotyped":
                     if (
-                        feat.impc_n_procedures_successful != 0
-                        or feat.impc_n_top_mp_assayed != 0
-                        or feat.impc_viability is not None
+                        gene.impc_n_procedures_successful != 0
+                        or gene.impc_n_top_mp_assayed != 0
+                        or gene.impc_viability is not None
                     ):
                         errors.append(
-                            f"{rel_feat}:{idx}: not_phenotyped mouse gene must have 0 IMPC counts "
+                            f"{rel_gene}:{idx}: not_phenotyped mouse gene must have 0 IMPC counts "
                             "and empty impc_viability"
                         )
 
@@ -436,7 +429,9 @@ def validate_snapshot(
         )
         for idx, lbl in enumerate(label_rows, start=2):
             if lbl.gene_id not in sp_genes:
-                errors.append(f"{rel_lbl}:{idx}: gene_id {lbl.gene_id!r} not in {sp}/nodes.tsv")
+                errors.append(
+                    f"{rel_lbl}:{idx}: gene_id {lbl.gene_id!r} not in {sp}/nodes/gene.tsv"
+                )
             if lbl.class_id not in class_ids:
                 errors.append(
                     f"{rel_lbl}:{idx}: class_id {lbl.class_id!r} not in cross_species/classes.tsv"

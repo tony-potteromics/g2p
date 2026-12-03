@@ -1,3 +1,3 @@
-source_id	target_id	aspect	evidence_codes	n_publications
-NCBIGene:1029	GO:0005634	CC	IDA|TAS	3
-NCBIGene:7157	GO:0006915	BP	EXP|IDA	5
+source_id	target_id	evidence_codes	n_publications
+NCBIGene:1029	GO:0005634	IDA|TAS	3
+NCBIGene:7157	GO:0006915	EXP|IDA	5

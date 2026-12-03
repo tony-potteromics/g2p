@@ -50,7 +50,7 @@ ORTHOLOGS_COLUMNS: tuple[str, ...] = (
     "algorithms",
 )
 
-NODES_COLUMNS: tuple[str, ...] = ("id", "type", "name", "xrefs")
+GENE_IDENTITY_COLUMNS: tuple[str, ...] = ("id", "name", "xrefs")
 
 BIOLOGICAL_FEATURE_COLUMNS: tuple[str, ...] = (
     "cds_length",
@@ -75,9 +75,16 @@ BIAS_CONTROL_FEATURE_COLUMNS: tuple[str, ...] = (
     "impc_n_top_mp_assayed",
 )
 
-GENE_FEATURES_COLUMNS: tuple[str, ...] = (
-    ("gene_id",) + BIOLOGICAL_FEATURE_COLUMNS + BIAS_CONTROL_FEATURE_COLUMNS
+GENE_NODE_COLUMNS: tuple[str, ...] = (
+    GENE_IDENTITY_COLUMNS + BIOLOGICAL_FEATURE_COLUMNS + BIAS_CONTROL_FEATURE_COLUMNS
 )
+
+NODE_COLUMNS: dict[str, tuple[str, ...]] = {
+    "gene": GENE_NODE_COLUMNS,
+    "go_term": ("id", "name", "aspect"),
+    "pathway": ("id", "name"),
+    "tissue": ("id", "name"),
+}
 
 LABELS_COLUMNS: tuple[str, ...] = (
     "gene_id",
@@ -99,7 +106,6 @@ EDGE_COLUMNS: dict[str, tuple[str, ...]] = {
     "gene_has_go_term": (
         "source_id",
         "target_id",
-        "aspect",
         "evidence_codes",
         "n_publications",
     ),
@@ -426,47 +432,12 @@ class OrthologRow(_ContractModel):
         )
 
 
-class NodeRow(_ContractModel):
-    """Row schema for ``<species>/nodes.tsv``."""
+class GeneNodeRow(_ContractModel):
+    """Row schema for ``<species>/nodes/gene.tsv``."""
 
     id: str
-    type: NodeTypeLiteral
     name: str
     xrefs: tuple[str, ...]
-
-    @model_validator(mode="after")
-    def _check_id_and_xrefs(self) -> Self:
-        if self.type == "gene" and not NCBIGENE_RE.fullmatch(self.id):
-            raise ValueError(f"gene node id must match NCBIGene:\\d+, got {self.id!r}")
-        if self.type == "go_term" and not GO_RE.fullmatch(self.id):
-            raise ValueError(f"go_term node id must match GO:\\d{{7}}, got {self.id!r}")
-        if self.type == "tissue" and not UBERON_RE.fullmatch(self.id):
-            raise ValueError(f"tissue node id must match UBERON:\\d{{7}}, got {self.id!r}")
-        if self.type == "pathway" and not (
-            REACTOME_HUMAN_RE.fullmatch(self.id) or REACTOME_MOUSE_RE.fullmatch(self.id)
-        ):
-            raise ValueError(
-                f"pathway node id must match Reactome:R-(HSA|MMU)-\\d+, got {self.id!r}"
-            )
-        for xref in self.xrefs:
-            validate_xref_curie(xref)
-        return self
-
-    @classmethod
-    def from_tsv_row(cls, row: dict[str, str]) -> Self:
-        """Parse and validate a raw TSV row dictionary."""
-        return cls(
-            id=validate_curie(row["id"], "id"),
-            type=parse_required_str(row["type"], "type"),  # type: ignore[arg-type]
-            name=parse_required_str(row["name"], "name"),
-            xrefs=parse_pipe_list(row["xrefs"], "xrefs", allow_empty=True),
-        )
-
-
-class GeneFeatureRow(_ContractModel):
-    """Row schema for ``<species>/gene_features.tsv``."""
-
-    gene_id: str
     cds_length: int | None = Field(default=None, ge=1)
     num_coding_exons: int | None = Field(default=None, ge=1)
     has_ortholog: bool
@@ -485,11 +456,18 @@ class GeneFeatureRow(_ContractModel):
     impc_n_procedures_successful: int | None = Field(default=None, ge=0)
     impc_n_top_mp_assayed: int | None = Field(default=None, ge=0)
 
-    @field_validator("gene_id")
+    @field_validator("id")
     @classmethod
-    def _check_gene_id(cls, val: str) -> str:
+    def _check_id(cls, val: str) -> str:
         if not NCBIGENE_RE.fullmatch(val):
-            raise ValueError(f"gene_id must match NCBIGene:\\d+, got {val!r}")
+            raise ValueError(f"gene node id must match NCBIGene:\\d+, got {val!r}")
+        return val
+
+    @field_validator("xrefs")
+    @classmethod
+    def _check_xrefs(cls, val: tuple[str, ...]) -> tuple[str, ...]:
+        for xref in val:
+            validate_xref_curie(xref)
         return val
 
     @model_validator(mode="after")
@@ -514,7 +492,9 @@ class GeneFeatureRow(_ContractModel):
         impc_viability_raw = _reject_sentinel_or_whitespace(row["impc_viability"], "impc_viability")
         impc_status_raw = _reject_sentinel_or_whitespace(row["impc_status"], "impc_status")
         return cls(
-            gene_id=parse_required_str(row["gene_id"], "gene_id"),
+            id=validate_curie(row["id"], "id"),
+            name=parse_required_str(row["name"], "name"),
+            xrefs=parse_pipe_list(row["xrefs"], "xrefs", allow_empty=True),
             cds_length=parse_optional_int_cell(row["cds_length"], "cds_length"),
             num_coding_exons=parse_optional_int_cell(row["num_coding_exons"], "num_coding_exons"),
             has_ortholog=parse_bool_cell(row["has_ortholog"], "has_ortholog"),
@@ -536,6 +516,74 @@ class GeneFeatureRow(_ContractModel):
             impc_n_top_mp_assayed=parse_optional_int_cell(
                 row["impc_n_top_mp_assayed"], "impc_n_top_mp_assayed"
             ),
+        )
+
+
+class GoTermNodeRow(_ContractModel):
+    """Row schema for ``<species>/nodes/go_term.tsv``."""
+
+    id: str
+    name: str
+    aspect: GoAspectLiteral
+
+    @field_validator("id")
+    @classmethod
+    def _check_id(cls, val: str) -> str:
+        if not GO_RE.fullmatch(val):
+            raise ValueError(f"go_term node id must match GO:\\d{{7}}, got {val!r}")
+        return val
+
+    @classmethod
+    def from_tsv_row(cls, row: dict[str, str]) -> Self:
+        """Parse and validate a raw TSV row dictionary."""
+        return cls(
+            id=validate_curie(row["id"], "id"),
+            name=parse_required_str(row["name"], "name"),
+            aspect=parse_required_str(row["aspect"], "aspect"),  # type: ignore[arg-type]
+        )
+
+
+class PathwayNodeRow(_ContractModel):
+    """Row schema for ``<species>/nodes/pathway.tsv``."""
+
+    id: str
+    name: str
+
+    @field_validator("id")
+    @classmethod
+    def _check_id(cls, val: str) -> str:
+        if not (REACTOME_HUMAN_RE.fullmatch(val) or REACTOME_MOUSE_RE.fullmatch(val)):
+            raise ValueError(f"pathway node id must match Reactome:R-(HSA|MMU)-\\d+, got {val!r}")
+        return val
+
+    @classmethod
+    def from_tsv_row(cls, row: dict[str, str]) -> Self:
+        """Parse and validate a raw TSV row dictionary."""
+        return cls(
+            id=validate_curie(row["id"], "id"),
+            name=parse_required_str(row["name"], "name"),
+        )
+
+
+class TissueNodeRow(_ContractModel):
+    """Row schema for ``<species>/nodes/tissue.tsv``."""
+
+    id: str
+    name: str
+
+    @field_validator("id")
+    @classmethod
+    def _check_id(cls, val: str) -> str:
+        if not UBERON_RE.fullmatch(val):
+            raise ValueError(f"tissue node id must match UBERON:\\d{{7}}, got {val!r}")
+        return val
+
+    @classmethod
+    def from_tsv_row(cls, row: dict[str, str]) -> Self:
+        """Parse and validate a raw TSV row dictionary."""
+        return cls(
+            id=validate_curie(row["id"], "id"),
+            name=parse_required_str(row["name"], "name"),
         )
 
 
@@ -642,7 +690,6 @@ class GeneHasGoRow(_ContractModel):
 
     source_id: str
     target_id: str
-    aspect: GoAspectLiteral
     evidence_codes: tuple[str, ...]
     n_publications: int = Field(ge=0)
 
@@ -678,7 +725,6 @@ class GeneHasGoRow(_ContractModel):
         return cls(
             source_id=parse_required_str(row["source_id"], "source_id"),
             target_id=parse_required_str(row["target_id"], "target_id"),
-            aspect=parse_required_str(row["aspect"], "aspect"),  # type: ignore[arg-type]
             evidence_codes=parse_pipe_list(
                 row["evidence_codes"], "evidence_codes", allow_empty=False
             ),
@@ -762,6 +808,13 @@ class GeneExpressedRow(_ContractModel):
             min_fdr=parse_float_cell(row["min_fdr"], "min_fdr"),
         )
 
+
+NODE_ROW_MODELS: dict[str, type[_ContractModel]] = {
+    "gene": GeneNodeRow,
+    "go_term": GoTermNodeRow,
+    "pathway": PathwayNodeRow,
+    "tissue": TissueNodeRow,
+}
 
 EDGE_ROW_MODELS: dict[str, type[_ContractModel]] = {
     "gene_interacts_with_gene": GeneInteractsRow,

@@ -1,0 +1,5 @@
+id	name	xrefs	cds_length	num_coding_exons	has_ortholog	orthology_type	n_orthologs	n_in_paralogs	gnomad_pli	gnomad_loeuf	gnomad_lof_oe	gnomad_mis_oe	gnomad_mis_z	gnomad_syn_z	impc_viability	n_pubmed	impc_status	impc_n_procedures_successful	impc_n_top_mp_assayed
+NCBIGene:1029	CDKN2A	Ensembl:ENSG00000147889|HGNC:1787|MIM:600160|UniProtKB:P42771|UniProtKB:Q8N726	471	3	true	1:1	1	0	0.82	0.31	0.24	0.75	1.45	-0.12		1850			
+NCBIGene:1956	EGFR	Ensembl:ENSG00000146648|HGNC:3236|MIM:131550|UniProtKB:P00533	3633	28	true	1:many	2	0	0.99	0.18	0.12	0.61	2.90	0.10		4200			
+NCBIGene:672	BRCA1	Ensembl:ENSG00000012048|HGNC:1100|MIM:113705|UniProtKB:P38398	5592	22	false	none	0	0	0.95	0.22	0.16	0.88	0.95	-0.05		3900			
+NCBIGene:7157	TP53	Ensembl:ENSG00000141510|HGNC:11998|MIM:191170|UniProtKB:P04637	1182	10	true	1:1	1	0	0.99	0.14	0.09	0.52	3.80	0.25		9500			

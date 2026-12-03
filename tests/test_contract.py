@@ -17,7 +17,10 @@ from g2p.contract import (
     BIOLOGICAL_FEATURE_COLUMNS,
     EDGE_LAYERS_V1,
     FORBIDDEN_GO_EVIDENCE_CODES,
-    GENE_FEATURES_COLUMNS,
+    GENE_IDENTITY_COLUMNS,
+    GENE_NODE_COLUMNS,
+    NODE_COLUMNS,
+    NODE_TYPES_V1,
     SCHEMA_VERSION,
     SnapshotValidationError,
     build_manifest_files,
@@ -57,17 +60,25 @@ def test_toy_snapshot_validates_and_loads() -> None:
     assert len(snap.load_classes()) == 3
     assert len(snap.load_orthologs()) == 4
 
-    human_nodes = snap.human.load_nodes()
-    cdkn2a = next(n for n in human_nodes if n.id == "NCBIGene:1029")
+    human_genes = snap.human.load_genes()
+    cdkn2a = next(g for g in human_genes if g.id == "NCBIGene:1029")
     assert "UniProtKB:P42771" in cdkn2a.xrefs
     assert "UniProtKB:Q8N726" in cdkn2a.xrefs
+    assert len(human_genes) == 4
+    assert len(snap.mouse.load_genes()) == 5
+
+    for ntype in NODE_TYPES_V1:
+        assert len(snap.human.load_nodes(ntype)) >= 1  # type: ignore[arg-type]
+        assert len(snap.mouse.load_nodes(ntype)) >= 1  # type: ignore[arg-type]
+
+    go_terms = {g.id: g for g in snap.human.load_nodes("go_term")}
+    assert go_terms["GO:0005634"].aspect == "CC"  # type: ignore[union-attr]
+    assert go_terms["GO:0006915"].aspect == "BP"  # type: ignore[union-attr]
 
     for layer in EDGE_LAYERS_V1:
         assert len(snap.human.load_edges(layer)) >= 1  # type: ignore[arg-type]
         assert len(snap.mouse.load_edges(layer)) >= 1  # type: ignore[arg-type]
 
-    assert len(snap.human.load_gene_features()) == 4
-    assert len(snap.mouse.load_gene_features()) == 5
     assert len(snap.human.load_labels()) == 3
     assert len(snap.mouse.load_labels()) == 4
 
@@ -75,10 +86,14 @@ def test_toy_snapshot_validates_and_loads() -> None:
 def test_gene_feature_column_partition() -> None:
     bio = set(BIOLOGICAL_FEATURE_COLUMNS)
     bias = set(BIAS_CONTROL_FEATURE_COLUMNS)
+    ident = set(GENE_IDENTITY_COLUMNS)
     assert bio & bias == set()
-    assert ("gene_id",) + BIOLOGICAL_FEATURE_COLUMNS + BIAS_CONTROL_FEATURE_COLUMNS == (
-        GENE_FEATURES_COLUMNS
+    assert ident & (bio | bias) == set()
+    assert (
+        GENE_IDENTITY_COLUMNS + BIOLOGICAL_FEATURE_COLUMNS + BIAS_CONTROL_FEATURE_COLUMNS
+        == GENE_NODE_COLUMNS
     )
+    assert NODE_COLUMNS["gene"] == GENE_NODE_COLUMNS
 
 
 def test_deterministic_pack_and_unpack_roundtrip(tmp_path: Path) -> None:
@@ -140,22 +155,20 @@ def test_rejects_forbidden_go_evidence_codes(tmp_path: Path, bad_code: str) -> N
 
 def test_rejects_unsorted_or_doubled_curies(tmp_path: Path) -> None:
     snap_dir = _copy_toy(tmp_path)
-    nodes_path = snap_dir / "human" / "nodes.tsv"
-    # Unsorted pipe list
-    text = nodes_path.read_text(encoding="utf-8").replace(
+    gene_path = snap_dir / "human" / "nodes" / "gene.tsv"
+    text = gene_path.read_text(encoding="utf-8").replace(
         "UniProtKB:P42771|UniProtKB:Q8N726",
         "UniProtKB:Q8N726|UniProtKB:P42771",
     )
-    nodes_path.write_text(text, encoding="utf-8")
+    gene_path.write_text(text, encoding="utf-8")
     _refresh_manifest(snap_dir)
     with pytest.raises(SnapshotValidationError, match="sorted lexicographically"):
         validate_snapshot(snap_dir, raise_on_error=True)
 
-    # Doubled prefix HGNC:HGNC:
     snap_dir2 = _copy_toy(tmp_path / "case2")
-    nodes_path2 = snap_dir2 / "human" / "nodes.tsv"
-    nodes_path2.write_text(
-        nodes_path2.read_text(encoding="utf-8").replace("HGNC:1787", "HGNC:HGNC:1787"),
+    gene_path2 = snap_dir2 / "human" / "nodes" / "gene.tsv"
+    gene_path2.write_text(
+        gene_path2.read_text(encoding="utf-8").replace("HGNC:1787", "HGNC:HGNC:1787"),
         encoding="utf-8",
     )
     _refresh_manifest(snap_dir2)
@@ -166,13 +179,13 @@ def test_rejects_unsorted_or_doubled_curies(tmp_path: Path) -> None:
 @pytest.mark.parametrize("sentinel", ["NA", "-"])
 def test_rejects_forbidden_missing_sentinels(tmp_path: Path, sentinel: str) -> None:
     snap_dir = _copy_toy(tmp_path)
-    feat_path = snap_dir / "mouse" / "gene_features.tsv"
-    lines = feat_path.read_text(encoding="utf-8").splitlines()
-    # Replace cds_length on NCBIGene:244890 (col 1 currently empty) with forbidden sentinel
+    gene_path = snap_dir / "mouse" / "nodes" / "gene.tsv"
+    lines = gene_path.read_text(encoding="utf-8").splitlines()
+    # Replace cds_length on NCBIGene:244890 (col 3 currently empty) with forbidden sentinel
     parts = lines[4].split("\t")
-    parts[1] = sentinel
+    parts[3] = sentinel
     lines[4] = "\t".join(parts)
-    feat_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    gene_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     _refresh_manifest(snap_dir)
 
     with pytest.raises(SnapshotValidationError, match="forbidden missing sentinel"):
@@ -205,9 +218,9 @@ def test_rejects_ppi_self_loop_and_inverted_order(tmp_path: Path) -> None:
 
 def test_rejects_cross_species_pathway_and_broken_edge_ref(tmp_path: Path) -> None:
     snap_dir = _copy_toy(tmp_path)
-    nodes_path = snap_dir / "human" / "nodes.tsv"
-    nodes_path.write_text(
-        nodes_path.read_text(encoding="utf-8").replace("R-HSA-69278", "R-MMU-69278"),
+    pw_nodes_path = snap_dir / "human" / "nodes" / "pathway.tsv"
+    pw_nodes_path.write_text(
+        pw_nodes_path.read_text(encoding="utf-8").replace("R-HSA-69278", "R-MMU-69278"),
         encoding="utf-8",
     )
     pw_path = snap_dir / "human" / "edges" / "gene_in_pathway.tsv"
@@ -226,7 +239,7 @@ def test_rejects_cross_species_pathway_and_broken_edge_ref(tmp_path: Path) -> No
         encoding="utf-8",
     )
     _refresh_manifest(snap_dir2)
-    with pytest.raises(SnapshotValidationError, match="not in human/nodes.tsv"):
+    with pytest.raises(SnapshotValidationError, match="not in human/nodes/tissue.tsv"):
         validate_snapshot(snap_dir2, raise_on_error=True)
 
 
@@ -266,25 +279,17 @@ def test_rejects_label_species_and_status_leakage(tmp_path: Path) -> None:
         validate_snapshot(snap_dir2, raise_on_error=True)
 
 
-def test_rejects_feature_species_leakage_and_missing_gene(tmp_path: Path) -> None:
+def test_rejects_feature_species_leakage_on_gene_node(tmp_path: Path) -> None:
     snap_dir = _copy_toy(tmp_path)
-    mouse_feat = snap_dir / "mouse" / "gene_features.tsv"
-    lines = mouse_feat.read_text(encoding="utf-8").splitlines()
+    mouse_gene = snap_dir / "mouse" / "nodes" / "gene.tsv"
+    lines = mouse_gene.read_text(encoding="utf-8").splitlines()
     parts = lines[1].split("\t")
-    parts[7] = "0.95"  # gnomad_pli on mouse
+    parts[9] = "0.95"  # gnomad_pli on mouse
     lines[1] = "\t".join(parts)
-    mouse_feat.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    mouse_gene.write_text("\n".join(lines) + "\n", encoding="utf-8")
     _refresh_manifest(snap_dir)
     with pytest.raises(SnapshotValidationError, match="mouse row must leave gnomAD fields empty"):
         validate_snapshot(snap_dir, raise_on_error=True)
-
-    snap_dir2 = _copy_toy(tmp_path / "missing_gene")
-    human_feat = snap_dir2 / "human" / "gene_features.tsv"
-    human_lines = human_feat.read_text(encoding="utf-8").splitlines()[:-1]
-    human_feat.write_text("\n".join(human_lines) + "\n", encoding="utf-8")
-    _refresh_manifest(snap_dir2)
-    with pytest.raises(SnapshotValidationError, match="missing feature rows"):
-        validate_snapshot(snap_dir2, raise_on_error=True)
 
 
 def test_cli_validate_command(tmp_path: Path) -> None:

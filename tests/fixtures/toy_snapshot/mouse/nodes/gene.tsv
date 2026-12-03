@@ -1,0 +1,6 @@
+id	name	xrefs	cds_length	num_coding_exons	has_ortholog	orthology_type	n_orthologs	n_in_paralogs	gnomad_pli	gnomad_loeuf	gnomad_lof_oe	gnomad_mis_oe	gnomad_mis_z	gnomad_syn_z	impc_viability	n_pubmed	impc_status	impc_n_procedures_successful	impc_n_top_mp_assayed
+NCBIGene:12578	Cdkn2a	Ensembl:ENSMUSG00000044303|MGI:104738|UniProtKB:P51480|UniProtKB:Q64364	507	3	true	1:1	1	0							viable	410	phenotyped	14	18
+NCBIGene:13649	Egfr	Ensembl:ENSMUSG00000020122|MGI:95294|UniProtKB:Q01279	3630	28	true	1:many	1	1							lethal	920	phenotyped	8	12
+NCBIGene:22059	Trp53	Ensembl:ENSMUSG00000059552|MGI:98834|UniProtKB:P02340	1173	10	true	1:1	1	0								1800	not_phenotyped	0	0
+NCBIGene:244890	Egfr_toy2	Ensembl:ENSMUSG00000099999|MGI:9999999			true	1:many	1	1							subviable	12	phenotyped	10	15
+NCBIGene:999001	Gm999001	MGI:8888888			false	none	0	0								0	not_phenotyped	0	0

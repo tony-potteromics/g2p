@@ -9,7 +9,7 @@ import tarfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from g2p.contract.schema import EDGE_LAYERS_V1, SPECIES, FileChecksum
+from g2p.contract.schema import EDGE_LAYERS_V1, NODE_TYPES_V1, SPECIES, FileChecksum
 
 if TYPE_CHECKING:
     from g2p.contract.loader import Snapshot
@@ -19,8 +19,7 @@ EXPECTED_TSV_RELPATHS: tuple[str, ...] = tuple(
         [
             "cross_species/classes.tsv",
             "cross_species/orthologs.tsv",
-            *[f"{sp}/nodes.tsv" for sp in SPECIES],
-            *[f"{sp}/gene_features.tsv" for sp in SPECIES],
+            *[f"{sp}/nodes/{ntype}.tsv" for sp in SPECIES for ntype in NODE_TYPES_V1],
             *[f"{sp}/labels.tsv" for sp in SPECIES],
             *[f"{sp}/edges/{layer}.tsv" for sp in SPECIES for layer in EDGE_LAYERS_V1],
         ]

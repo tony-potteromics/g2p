@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "snapshot_id": "toy-v1",
   "created_at": "2026-12-03T12:00:00Z",
-  "git_commit": "db97a98",
+  "git_commit": "ce5b370",
   "species": [
     "human",
     "mouse"
@@ -63,7 +63,7 @@
       "rows": 2
     },
     "human/edges/gene_has_go_term.tsv": {
-      "sha256": "5d3e0ce9b003eba44e0e39c6dc1cdef609407bd42b3c0b6a5b904396abc0a218",
+      "sha256": "cf96123427b8d321519ac616f9f994a16a4047349817a2af920562540310862f",
       "rows": 2
     },
     "human/edges/gene_in_pathway.tsv": {
@@ -74,24 +74,32 @@
       "sha256": "ae9ead5150dbfc755f2c7190830c7c56a74efe2aa917e6f7c8ae84f086d38612",
       "rows": 2
     },
-    "human/gene_features.tsv": {
-      "sha256": "26cf1abb64c336a8c260bb3db57982bbbb779051f93455bcb71f642e23e2d205",
-      "rows": 4
-    },
     "human/labels.tsv": {
       "sha256": "0dcbae41d071c27cf32502fb9714e85d73fadc59c4cfb4c45d4b06881bcbfbe0",
       "rows": 3
     },
-    "human/nodes.tsv": {
-      "sha256": "708a9489e3b46d0fc096aa137449aa1186d8686c892af11f802593ab52fb0f4c",
-      "rows": 9
+    "human/nodes/gene.tsv": {
+      "sha256": "8408daeb7ec7cd9301eae957d9fcba9d35e33b9fe891c115c6e4b5b66a466f3e",
+      "rows": 4
+    },
+    "human/nodes/go_term.tsv": {
+      "sha256": "2e9f98c331da76f710691388906659ef18e71aba48b75a701edbab484c3fb802",
+      "rows": 2
+    },
+    "human/nodes/pathway.tsv": {
+      "sha256": "8326e6f82166efbeda8a248dbc34b913163cf434fbb7af15de0ba2fbf6026092",
+      "rows": 1
+    },
+    "human/nodes/tissue.tsv": {
+      "sha256": "2d9a8928466a5740132b1360b79d3dd78ae54b744482749bf870c5c9ce8835d3",
+      "rows": 2
     },
     "mouse/edges/gene_expressed_in_tissue.tsv": {
       "sha256": "e6212650a09ea0a1f6f21f8b2ecbdf887c7b374e91039903b20b211bcc499d86",
       "rows": 2
     },
     "mouse/edges/gene_has_go_term.tsv": {
-      "sha256": "9b8fed7a0a95c376b3af55240f5697be4f275d7a5d7555b4237b3a4f50061f6d",
+      "sha256": "266a7674049d7a9151f595c00af96bf54bb1e3ec81ef05b49a281032bc4bca8d",
       "rows": 2
     },
     "mouse/edges/gene_in_pathway.tsv": {
@@ -102,17 +110,25 @@
       "sha256": "9d4a226abaa7854f3b956e123c13aeba237d75b4dc346c8a4584869fb7d4a777",
       "rows": 1
     },
-    "mouse/gene_features.tsv": {
-      "sha256": "19ed2ea6f063e2055d8d3a9496ebe46c6e967f441728a006e16281405faef629",
-      "rows": 5
-    },
     "mouse/labels.tsv": {
       "sha256": "a1646fb7e3b6b43dbecce9de6a2659283b756d5de084247260564c5a37ccc252",
       "rows": 4
     },
-    "mouse/nodes.tsv": {
-      "sha256": "fc8a71e7c159f56a01e7adedbeb87015eb6253d955aacfcf15edbed090105c64",
-      "rows": 10
+    "mouse/nodes/gene.tsv": {
+      "sha256": "06199fea9c5ab6bacd7690e071f861bfbab0f34d2a57f7d2eb70e4ea2000eb30",
+      "rows": 5
+    },
+    "mouse/nodes/go_term.tsv": {
+      "sha256": "2e9f98c331da76f710691388906659ef18e71aba48b75a701edbab484c3fb802",
+      "rows": 2
+    },
+    "mouse/nodes/pathway.tsv": {
+      "sha256": "d6d72d1a4ad849c5188cf8b2b26561dd3272f7b41f06b132bdaaaea70cb88d06",
+      "rows": 1
+    },
+    "mouse/nodes/tissue.tsv": {
+      "sha256": "2d9a8928466a5740132b1360b79d3dd78ae54b744482749bf870c5c9ce8835d3",
+      "rows": 2
     }
   }
 }

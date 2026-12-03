@@ -12,9 +12,9 @@ The project is organized as a single `uv` package (`g2p`) with strict internal i
 
 ## 2. Forward Compatibility for v2 (Gene-Centric to Protein / PTM)
 
-v1 is gene-centric (`NCBIGene` protein-coding universe). To enable additive protein and PTM layers in v2 without breaking v1 pipelines:
-- `nodes.tsv` uses a generic schema (`id`, `type`, `name`, `xrefs`) and stores `UniProtKB:<acc>` identifiers in `xrefs`.
-- Edge layer names explicitly encode entity granularity (`gene_interacts_with_gene`, `gene_has_go_term`, `gene_in_pathway`, `gene_expressed_in_tissue`) so `protein` nodes and `protein_*` layers can be added alongside `gene_*` in v2.
+v1 is gene-centric (`NCBIGene` protein-coding universe) with a symmetric `nodes/<type>.tsv` + `edges/<layer>.tsv` layout. To enable additive protein and PTM layers in v2 without breaking v1 pipelines:
+- `nodes/gene.tsv` stores `UniProtKB:<acc>` identifiers in `xrefs` (including multi-protein genes such as `CDKN2A`).
+- New entity types (`nodes/protein.tsv`, `nodes/ptm_site.tsv`) and relation layers (`edges/gene_encodes_protein.tsv`, `edges/protein_interacts_with_protein.tsv`, `edges/protein_has_ptm.tsv`) can be added symmetrically alongside `nodes/gene.tsv` and `gene_*` without modifying existing v1 tables.
 
 ## 3. Snapshot Directory Layout
 
@@ -25,23 +25,29 @@ v1 is gene-centric (`NCBIGene` protein-coding universe). To enable additive prot
 │   ├── classes.tsv
 │   └── orthologs.tsv
 ├── human/
-│   ├── nodes.tsv
-│   ├── gene_features.tsv
-│   ├── labels.tsv
-│   └── edges/
-│       ├── gene_interacts_with_gene.tsv
-│       ├── gene_has_go_term.tsv
-│       ├── gene_in_pathway.tsv
-│       └── gene_expressed_in_tissue.tsv
+│   ├── nodes/
+│   │   ├── gene.tsv
+│   │   ├── go_term.tsv
+│   │   ├── pathway.tsv
+│   │   └── tissue.tsv
+│   ├── edges/
+│   │   ├── gene_interacts_with_gene.tsv
+│   │   ├── gene_has_go_term.tsv
+│   │   ├── gene_in_pathway.tsv
+│   │   └── gene_expressed_in_tissue.tsv
+│   └── labels.tsv
 └── mouse/
-    ├── nodes.tsv
-    ├── gene_features.tsv
-    ├── labels.tsv
-    └── edges/
-        ├── gene_interacts_with_gene.tsv
-        ├── gene_has_go_term.tsv
-        ├── gene_in_pathway.tsv
-        └── gene_expressed_in_tissue.tsv
+    ├── nodes/
+    │   ├── gene.tsv
+    │   ├── go_term.tsv
+    │   ├── pathway.tsv
+    │   └── tissue.tsv
+    ├── edges/
+    │   ├── gene_interacts_with_gene.tsv
+    │   ├── gene_has_go_term.tsv
+    │   ├── gene_in_pathway.tsv
+    │   └── gene_expressed_in_tissue.tsv
+    └── labels.tsv
 ```
 
 For distribution via GitHub Releases, `g2p.contract` packs a validated snapshot into a deterministic `.tar.gz` (`mtime=0`, sorted entries) and a `<archive>.tar.gz.sha256` sidecar file.
@@ -67,7 +73,7 @@ Strict JSON object (`extra="forbid"`):
 - `species`: `["human", "mouse"]`
 - `taxon_ids`: `{"human": "NCBITaxon:9606", "mouse": "NCBITaxon:10090"}`
 - `sources`: list of `{"id": str, "version": str}`
-- `files`: mapping `{relative_path: {"sha256": "<64-hex>", "rows": <int >= 0>}}` covering all 16 snapshot TSV files (row counts exclude the header).
+- `files`: mapping `{relative_path: {"sha256": "<64-hex>", "rows": <int >= 0>}}` covering all 20 snapshot TSV files (row counts exclude the header).
 
 ### 5.2. `cross_species/classes.tsv`
 
@@ -88,8 +94,8 @@ Human–mouse ortholog pairs from Alliance (`Stringent`), mapped to `NCBIGene`.
 
 | Column | Type / Format | Constraints |
 |---|---|---|
-| `human_gene_id` | `^NCBIGene:\d+$` | must exist in `human/nodes.tsv` (`type="gene"`) |
-| `mouse_gene_id` | `^NCBIGene:\d+$` | must exist in `mouse/nodes.tsv` (`type="gene"`) |
+| `human_gene_id` | `^NCBIGene:\d+$` | must exist in `human/nodes/gene.tsv` |
+| `mouse_gene_id` | `^NCBIGene:\d+$` | must exist in `mouse/nodes/gene.tsv` |
 | `orthology_type` | `1:1` \| `1:many` \| `many:1` \| `many:many` | `human:mouse` convention (`1:many` = 1 human gene to >=2 mouse genes each linked to 1 human gene; `many:1` = >=2 human genes to 1 mouse gene); must match bipartite degrees in `orthologs.tsv` |
 | `algorithms_match` | `int` | `>= 1` and `<= out_of_algorithms` |
 | `out_of_algorithms` | `int` | `>= 1` |
@@ -99,50 +105,19 @@ Human–mouse ortholog pairs from Alliance (`Stringent`), mapped to `NCBIGene`.
 
 Primary key: `(human_gene_id, mouse_gene_id)`.
 
-### 5.4. `<species>/nodes.tsv`
+### 5.4. `<species>/nodes/*.tsv` (Typed Node Tables)
 
-| Column | Type / Format | Constraints |
-|---|---|---|
-| `id` | CURIE | PK, unique; format determined by `type` |
-| `type` | `gene` \| `go_term` \| `pathway` \| `tissue` | only these 4 types are allowed in v1 |
-| `name` | `str` | non-empty |
-| `xrefs` | `\|`-list of CURIEs or `""` | sorted, deduplicated; allowed prefixes: `Ensembl:...`, `HGNC:...`, `MGI:...`, `MIM:...`, `UniProtKB:...` (`^UniProtKB:[A-Z0-9-]+$`) |
+All node IDs within a species must be globally unique across node tables, and every table is sorted lexicographically by `id` (PK).
 
-Node `id` formats by `type`:
-- `gene`: `^NCBIGene:\d+$` (species protein-coding universe)
-- `go_term`: `^GO:\d{7}$`
-- `pathway`: `^Reactome:R-HSA-\d+$` for `human`, `^Reactome:R-MMU-\d+$` for `mouse`
-- `tissue`: `^UBERON:\d{7}$`
+#### 5.4.1. `<species>/nodes/gene.tsv`
 
-### 5.5. `<species>/edges/*.tsv` (Molecular Context Layers)
-
-All `source_id` and `target_id` values must reference nodes of the corresponding types in `<species>/nodes.tsv`.
-
-1. **`gene_interacts_with_gene.tsv`** (`gene` – `gene`, intraspecies physical interactions from BioGRID):
-   - Columns: `source_id`, `target_id`, `n_low_throughput` (`int >= 0`), `n_high_throughput` (`int >= 0`), `n_publications` (`int >= 1`).
-   - Invariants: canonical undirected representation `source_id < target_id` (no self-loops or duplicate undirected edges), `n_low_throughput + n_high_throughput >= 1`.
-
-2. **`gene_has_go_term.tsv`** (`gene` -> `go_term`, NCBI `gene2go`):
-   - Columns: `source_id`, `target_id`, `aspect` (`BP` | `MF` | `CC`), `evidence_codes` (`|`-list), `n_publications` (`int >= 0`).
-   - Primary key: `(source_id, target_id)`.
-   - **Anti-leakage rule:** exclude any annotation whose `Qualifier` contains `NOT` (e.g., `NOT enables`, `NOT involved_in`, `NOT located_in`) and **forbid** evidence codes `IEA`, `ND`, `IMP`, `IGI`, `HMP`, and `HGI`.
-
-3. **`gene_in_pathway.tsv`** (`gene` -> `pathway`, Reactome):
-   - Columns: `source_id`, `target_id`, `evidence_codes` (`|`-list, e.g. `TAS`, `IEA`).
-   - Primary key: `(source_id, target_id)`.
-
-4. **`gene_expressed_in_tissue.tsv`** (`gene` -> `tissue`, Bgee `Expression == "present"` on standalone `UBERON` terms):
-   - Columns: `source_id`, `target_id`, `best_call_quality` (`gold quality` | `silver quality`), `max_expression_score` (`float` in `[0.0, 100.0]`), `min_fdr` (`float` in `[0.0, 1.0]`).
-   - Primary key: `(source_id, target_id)`.
-
-### 5.6. `<species>/gene_features.tsv`
-
-Exactly one row per `type == "gene"` node in `<species>/nodes.tsv` (PK: `gene_id`).
-Features are explicitly partitioned into biological predictors (`BIOLOGICAL_FEATURE_COLUMNS`) and study / ascertainment-bias controls (`BIAS_CONTROL_FEATURE_COLUMNS`):
+Protein-coding gene universe with identity columns (`GENE_IDENTITY_COLUMNS`), biological predictors (`BIOLOGICAL_FEATURE_COLUMNS`), and study / ascertainment-bias controls (`BIAS_CONTROL_FEATURE_COLUMNS`):
 
 | Group | Column | Format & Constraints |
 |---|---|---|
-| Key | `gene_id` | `^NCBIGene:\d+$`, PK |
+| Identity | `id` | `^NCBIGene:\d+$`, PK |
+| Identity | `name` | non-empty gene symbol |
+| Identity | `xrefs` | `\|`-list of CURIEs or `""` (sorted, deduplicated; allowed prefixes: `Ensembl:...`, `HGNC:...`, `MGI:...`, `MIM:...`, `UniProtKB:...` matching `^UniProtKB:[A-Z0-9-]+$`) |
 | Biological | `cds_length` | `int >= 1` or `""` |
 | Biological | `num_coding_exons` | `int >= 1` or `""` |
 | Biological | `has_ortholog` | `"true"` \| `"false"` (must match `orthologs.tsv`) |
@@ -161,13 +136,56 @@ Features are explicitly partitioned into biological predictors (`BIOLOGICAL_FEAT
 | Bias control | `impc_n_procedures_successful` | `int >= 0` for `mouse`; `""` for `human` |
 | Bias control | `impc_n_top_mp_assayed` | `int >= 0` for `mouse`; `""` for `human` |
 
-### 5.7. `<species>/labels.tsv`
+#### 5.4.2. `<species>/nodes/go_term.tsv`
+
+| Column | Type / Format | Constraints |
+|---|---|---|
+| `id` | `^GO:\d{7}$` | PK, unique |
+| `name` | `str` | non-empty |
+| `aspect` | `BP` \| `MF` \| `CC` | GO namespace |
+
+#### 5.4.3. `<species>/nodes/pathway.tsv`
+
+| Column | Type / Format | Constraints |
+|---|---|---|
+| `id` | `^Reactome:R-HSA-\d+$` (`human`) or `^Reactome:R-MMU-\d+$` (`mouse`) | PK, unique |
+| `name` | `str` | non-empty |
+
+#### 5.4.4. `<species>/nodes/tissue.tsv`
+
+| Column | Type / Format | Constraints |
+|---|---|---|
+| `id` | `^UBERON:\d{7}$` | PK, unique |
+| `name` | `str` | non-empty |
+
+### 5.5. `<species>/edges/*.tsv` (Molecular Context Layers)
+
+All `source_id` and `target_id` values must reference IDs in the corresponding `<species>/nodes/<type>.tsv` tables.
+
+1. **`gene_interacts_with_gene.tsv`** (`gene` – `gene`, intraspecies physical interactions from BioGRID):
+   - Columns: `source_id`, `target_id`, `n_low_throughput` (`int >= 0`), `n_high_throughput` (`int >= 0`), `n_publications` (`int >= 1`).
+   - Invariants: canonical undirected representation `source_id < target_id` (no self-loops or duplicate undirected edges), `n_low_throughput + n_high_throughput >= 1`.
+
+2. **`gene_has_go_term.tsv`** (`gene` -> `go_term`, NCBI `gene2go`):
+   - Columns: `source_id`, `target_id`, `evidence_codes` (`|`-list), `n_publications` (`int >= 0`). (`aspect` is normalized onto `nodes/go_term.tsv`.)
+   - Primary key: `(source_id, target_id)`.
+   - **Anti-leakage rule:** exclude any annotation whose `Qualifier` contains `NOT` (e.g., `NOT enables`, `NOT involved_in`, `NOT located_in`) and **forbid** evidence codes `IEA`, `ND`, `IMP`, `IGI`, `HMP`, and `HGI`.
+
+3. **`gene_in_pathway.tsv`** (`gene` -> `pathway`, Reactome):
+   - Columns: `source_id`, `target_id`, `evidence_codes` (`|`-list, e.g. `TAS`, `IEA`).
+   - Primary key: `(source_id, target_id)`.
+
+4. **`gene_expressed_in_tissue.tsv`** (`gene` -> `tissue`, Bgee `Expression == "present"` on standalone `UBERON` terms):
+   - Columns: `source_id`, `target_id`, `best_call_quality` (`gold quality` | `silver quality`), `max_expression_score` (`float` in `[0.0, 100.0]`), `min_fdr` (`float` in `[0.0, 1.0]`).
+   - Primary key: `(source_id, target_id)`.
+
+### 5.6. `<species>/labels.tsv`
 
 Phenotype labels are strictly isolated from `edges/`.
 
 | Column | Type / Format | Constraints |
 |---|---|---|
-| `gene_id` | `^NCBIGene:\d+$` | must exist as `gene` in `<species>/nodes.tsv` |
+| `gene_id` | `^NCBIGene:\d+$` | must exist in `<species>/nodes/gene.tsv` |
 | `class_id` | `^MP:\d{7}$` | must exist in `cross_species/classes.tsv` |
 | `status` | `positive` \| `tested_negative` | — |
 | `source` | `HPO` \| `IMPC` \| `MGI` | — |

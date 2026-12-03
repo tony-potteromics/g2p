@@ -12,17 +12,22 @@ from typing import Literal
 from g2p.contract.schema import (
     EDGE_LAYERS_V1,
     EDGE_ROW_MODELS,
+    NODE_ROW_MODELS,
+    NODE_TYPES_V1,
     GeneExpressedRow,
-    GeneFeatureRow,
     GeneHasGoRow,
     GeneInPathwayRow,
     GeneInteractsRow,
+    GeneNodeRow,
+    GoTermNodeRow,
     LabelRow,
     Manifest,
-    NodeRow,
+    NodeTypeLiteral,
     OrthologRow,
+    PathwayNodeRow,
     PhenotypeClassRow,
     SpeciesLiteral,
+    TissueNodeRow,
 )
 from g2p.contract.validator import validate_snapshot
 
@@ -39,18 +44,23 @@ class SpeciesGraph:
 
     species: SpeciesLiteral
     root: Path
-    nodes_path: Path
-    gene_features_path: Path
-    labels_path: Path
+    node_paths: dict[str, Path]
     edge_paths: dict[str, Path]
+    labels_path: Path
 
-    def load_nodes(self) -> list[NodeRow]:
-        """Load all node records from ``<species>/nodes.tsv``."""
-        return _read_tsv_models(self.nodes_path, NodeRow.from_tsv_row)
+    def load_nodes(
+        self,
+        node_type: NodeTypeLiteral,
+    ) -> list[GeneNodeRow | GoTermNodeRow | PathwayNodeRow | TissueNodeRow]:
+        """Load all typed node records from ``<species>/nodes/<node_type>.tsv``."""
+        if node_type not in self.node_paths:
+            raise KeyError(f"Unknown node type {node_type!r}; expected one of {NODE_TYPES_V1}")
+        model_cls = NODE_ROW_MODELS[node_type]
+        return _read_tsv_models(self.node_paths[node_type], model_cls.from_tsv_row)  # type: ignore[attr-defined]
 
-    def load_gene_features(self) -> list[GeneFeatureRow]:
-        """Load all gene feature records from ``<species>/gene_features.tsv``."""
-        return _read_tsv_models(self.gene_features_path, GeneFeatureRow.from_tsv_row)
+    def load_genes(self) -> list[GeneNodeRow]:
+        """Load all gene node records (identity + features) from ``<species>/nodes/gene.tsv``."""
+        return _read_tsv_models(self.node_paths["gene"], GeneNodeRow.from_tsv_row)
 
     def load_labels(self) -> list[LabelRow]:
         """Load all phenotype label records from ``<species>/labels.tsv``."""
@@ -105,10 +115,9 @@ def _build_species_graph(root: Path, species: SpeciesLiteral) -> SpeciesGraph:
     return SpeciesGraph(
         species=species,
         root=sp_dir,
-        nodes_path=sp_dir / "nodes.tsv",
-        gene_features_path=sp_dir / "gene_features.tsv",
-        labels_path=sp_dir / "labels.tsv",
+        node_paths={ntype: sp_dir / "nodes" / f"{ntype}.tsv" for ntype in NODE_TYPES_V1},
         edge_paths={layer: sp_dir / "edges" / f"{layer}.tsv" for layer in EDGE_LAYERS_V1},
+        labels_path=sp_dir / "labels.tsv",
     )
 
 
