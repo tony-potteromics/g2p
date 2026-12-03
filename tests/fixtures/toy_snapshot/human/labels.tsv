@@ -1,0 +1,4 @@
+gene_id	class_id	status	source	source_terms	min_distance
+NCBIGene:1029	MP:0003631	positive	HPO	HP:0000707	0
+NCBIGene:1956	MP:0005385	positive	HPO	HP:0001626	1
+NCBIGene:7157	MP:0010768	positive	HPO	HP:0001699|HP:0040006	0

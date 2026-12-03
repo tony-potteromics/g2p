@@ -1,0 +1,3 @@
+source_id	target_id	best_call_quality	max_expression_score	min_fdr
+NCBIGene:13649	UBERON:0000955	gold quality	88.1	0.002
+NCBIGene:22059	UBERON:0000948	gold quality	95.0	0.0005

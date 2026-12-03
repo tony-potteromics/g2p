@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.0.0",
+  "snapshot_id": "toy-v1",
+  "created_at": "2026-12-03T12:00:00Z",
+  "git_commit": "db97a98",
+  "species": [
+    "human",
+    "mouse"
+  ],
+  "taxon_ids": {
+    "human": "NCBITaxon:9606",
+    "mouse": "NCBITaxon:10090"
+  },
+  "sources": [
+    {
+      "id": "ncbi_gene",
+      "version": "2026-12-01"
+    },
+    {
+      "id": "biogrid",
+      "version": "5.0.256"
+    },
+    {
+      "id": "alliance_orthology",
+      "version": "9.2.0"
+    },
+    {
+      "id": "bgee",
+      "version": "15.2"
+    },
+    {
+      "id": "reactome",
+      "version": "2026-10-18"
+    },
+    {
+      "id": "gnomad",
+      "version": "4.1"
+    },
+    {
+      "id": "hpo",
+      "version": "v2026-09-01"
+    },
+    {
+      "id": "impc",
+      "version": "release-25.0"
+    },
+    {
+      "id": "mgi",
+      "version": "2026-11-30"
+    }
+  ],
+  "files": {
+    "cross_species/classes.tsv": {
+      "sha256": "0d545959d5906845874d4cff4c2150e690120d60adfa202fa8dbba3343289a57",
+      "rows": 3
+    },
+    "cross_species/orthologs.tsv": {
+      "sha256": "3e568442d0c5df22a6bf279a4bf39b8cb18ee27b50dc5843dacbc706dc1d19d1",
+      "rows": 4
+    },
+    "human/edges/gene_expressed_in_tissue.tsv": {
+      "sha256": "53d654c5c8b6dc4cf597a275400ed89a2838626d9bc69d740ad14ed2303e1dc5",
+      "rows": 2
+    },
+    "human/edges/gene_has_go_term.tsv": {
+      "sha256": "5d3e0ce9b003eba44e0e39c6dc1cdef609407bd42b3c0b6a5b904396abc0a218",
+      "rows": 2
+    },
+    "human/edges/gene_in_pathway.tsv": {
+      "sha256": "9271d5a5cf53dd6a43038a1af4bc9cebceb382ae847a4ae53d4ad3e55fefe173",
+      "rows": 2
+    },
+    "human/edges/gene_interacts_with_gene.tsv": {
+      "sha256": "ae9ead5150dbfc755f2c7190830c7c56a74efe2aa917e6f7c8ae84f086d38612",
+      "rows": 2
+    },
+    "human/gene_features.tsv": {
+      "sha256": "26cf1abb64c336a8c260bb3db57982bbbb779051f93455bcb71f642e23e2d205",
+      "rows": 4
+    },
+    "human/labels.tsv": {
+      "sha256": "0dcbae41d071c27cf32502fb9714e85d73fadc59c4cfb4c45d4b06881bcbfbe0",
+      "rows": 3
+    },
+    "human/nodes.tsv": {
+      "sha256": "708a9489e3b46d0fc096aa137449aa1186d8686c892af11f802593ab52fb0f4c",
+      "rows": 9
+    },
+    "mouse/edges/gene_expressed_in_tissue.tsv": {
+      "sha256": "e6212650a09ea0a1f6f21f8b2ecbdf887c7b374e91039903b20b211bcc499d86",
+      "rows": 2
+    },
+    "mouse/edges/gene_has_go_term.tsv": {
+      "sha256": "9b8fed7a0a95c376b3af55240f5697be4f275d7a5d7555b4237b3a4f50061f6d",
+      "rows": 2
+    },
+    "mouse/edges/gene_in_pathway.tsv": {
+      "sha256": "63f08b4d541decf0b5e45c4270db1da6e790a1e2f276b004bcb6369085827ff6",
+      "rows": 2
+    },
+    "mouse/edges/gene_interacts_with_gene.tsv": {
+      "sha256": "9d4a226abaa7854f3b956e123c13aeba237d75b4dc346c8a4584869fb7d4a777",
+      "rows": 1
+    },
+    "mouse/gene_features.tsv": {
+      "sha256": "19ed2ea6f063e2055d8d3a9496ebe46c6e967f441728a006e16281405faef629",
+      "rows": 5
+    },
+    "mouse/labels.tsv": {
+      "sha256": "a1646fb7e3b6b43dbecce9de6a2659283b756d5de084247260564c5a37ccc252",
+      "rows": 4
+    },
+    "mouse/nodes.tsv": {
+      "sha256": "fc8a71e7c159f56a01e7adedbeb87015eb6253d955aacfcf15edbed090105c64",
+      "rows": 10
+    }
+  }
+}

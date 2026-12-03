@@ -1,0 +1,165 @@
+schema_version: "1.0"
+
+sources:
+  - id: ncbi_gene
+    name: NCBI Gene
+    version: "2026-12-01"
+    downloaded_at: "2026-12-01"
+    notes: "Protein-coding universe (tax_id 9606 and 10090), gene2go, and gene2pubmed. Note: gene2go Qualifier uses compound strings such as 'NOT enables' / 'NOT involved_in'; Evidence includes HMP alongside IMP, IGI, IEA, ND."
+    files:
+      - path: data/raw/ncbi/gene_info.gz
+        url: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_info.gz
+        format: tsv.gz
+        description: Gene metadata, symbols, type_of_gene, and dbXrefs (HGNC, MGI, Ensembl, MIM, AllianceGenome).
+      - path: data/raw/ncbi/gene2go.gz
+        url: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2go.gz
+        format: tsv.gz
+        description: Gene Ontology annotations with evidence codes and qualifiers.
+      - path: data/raw/ncbi/gene2pubmed.gz
+        url: https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2pubmed.gz
+        format: tsv.gz
+        description: Gene-to-PubMed links used for ascertainment bias control (n_pubmed).
+
+  - id: biogrid
+    name: BioGRID
+    version: "5.0.256"
+    release_date: "2026-03-31"
+    notes: "Read directly from .tab3.zip without manual extraction. Filter to Experimental System Type == 'physical' and intraspecies pairs (9606-9606, 10090-10090); retain Swiss-Prot accessions and Low/High Throughput counts."
+    files:
+      - path: data/raw/biogrid/BIOGRID-ALL-5.0.256.tab3.zip
+        url: https://downloads.thebiogrid.org/Download/BioGRID/Release-Archive/BIOGRID-5.0.256/BIOGRID-ALL-5.0.256.tab3.zip
+        format: tab3.zip
+        description: Full BioGRID tab3 interaction archive (inner file BIOGRID-ALL-5.0.256.tab3.txt).
+
+  - id: alliance_orthology
+    name: Alliance of Genome Resources Orthology
+    version: "9.2.0"
+    release_date: "2026-10-28"
+    notes: "Stringent orthology filter. Maps human (HGNC:<id>) and mouse (MGI:<id>) orthologs; convert to NCBIGene via NCBI gene_info."
+    files:
+      - path: data/raw/alliance/ORTHOLOGY-ALLIANCE_TSV_COMBINED.tsv.gz
+        url: https://www.alliancegenome.org/download/ORTHOLOGY-ALLIANCE_TSV_COMBINED.tsv.gz
+        format: tsv.gz
+        description: Combined stringent orthology assertions across Alliance model organisms and human.
+
+  - id: bgee
+    name: Bgee Gene Expression
+    version: "15.2"
+    downloaded_at: "2026-12-03"
+    notes: "v1 tissue layer filters to Expression == 'present' on standalone UBERON:\\d{7} anatomical entities present in uberon-basic.obo (excluding CL-only and CL ∩ UBERON intersection terms)."
+    files:
+      - path: data/raw/bgee/Homo_sapiens_expr_advanced_all_conditions.tsv.gz
+        url: https://www.bgee.org/ftp/bgee_v15_2/download/calls/expr_calls/Homo_sapiens_expr_advanced_all_conditions.tsv.gz
+        format: tsv.gz
+        description: Human gene expression calls across anatomical entities and developmental stages.
+      - path: data/raw/bgee/Mus_musculus_expr_advanced_all_conditions.tsv.gz
+        url: https://www.bgee.org/ftp/bgee_v15_2/download/calls/expr_calls/Mus_musculus_expr_advanced_all_conditions.tsv.gz
+        format: tsv.gz
+        description: Mouse gene expression calls across anatomical entities and developmental stages.
+
+  - id: reactome
+    name: Reactome
+    version: "2026-10-18"
+    downloaded_at: "2026-10-18"
+    notes: "Headerless TSVs. Mouse (R-MMU-*) assertions in NCBI2Reactome are 100% projected IEA, so anti-leakage IEA exclusion applies to GO rather than Reactome; retain evidence_codes on edges."
+    files:
+      - path: data/raw/reactome/NCBI2Reactome.txt
+        url: https://reactome.org/download/current/NCBI2Reactome.txt
+        format: tsv
+        description: Lowest-level NCBI Gene to Reactome pathway mappings.
+      - path: data/raw/reactome/NCBI2Reactome_All_Levels.txt
+        url: https://reactome.org/download/current/NCBI2Reactome_All_Levels.txt
+        format: tsv
+        description: All-level hierarchy NCBI Gene to Reactome pathway mappings.
+      - path: data/raw/reactome/ReactomePathways.txt
+        url: https://reactome.org/download/current/ReactomePathways.txt
+        format: tsv
+        description: Reactome pathway IDs, names, and species.
+
+  - id: gnomad
+    name: gnomAD Constraint Metrics
+    version: "4.1"
+    downloaded_at: "2026-12-03"
+    notes: "Contains both RefSeq (NM_*) and Ensembl (ENST* / ENSG*) rows; cds_length, num_coding_exons, and lof.oe_ci.upper_rank are populated on ENST* rows (NA on NM_*)."
+    files:
+      - path: data/raw/gnomad/gnomad.v4.1.constraint_metrics.tsv
+        url: https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1/constraint/gnomad.v4.1.constraint_metrics.tsv
+        format: tsv
+        description: Human gene/transcript constraint metrics (pLI, LOEUF, lof/mis/syn o/e and Z-scores).
+
+  - id: hpo
+    name: Human Phenotype Ontology (HPO)
+    version: "v2026-09-01"
+    release_date: "2026-09-01"
+    files:
+      - path: data/raw/hpo/genes_to_phenotype.txt
+        url: https://github.com/obophenotype/human-phenotype-ontology/releases/download/v2026-09-01/genes_to_phenotype.txt
+        format: tsv
+        description: Human gene-to-HPO phenotype annotations.
+      - path: data/raw/hpo/hp.obo
+        url: https://github.com/obophenotype/human-phenotype-ontology/releases/download/v2026-09-01/hp.obo
+        format: obo
+        description: Human Phenotype Ontology graph (hp/releases/2026-09-01).
+
+  - id: impc
+    name: International Mouse Phenotyping Consortium (IMPC)
+    version: "release-25.0"
+    release_date: "2026-11-27"
+    notes: "Provides systematic mouse phenotype hits, viability assertions (IMPC_VIA_*/IMPC_EVM_*/IMPC_EVL_* under MP:0010768), and procedureCompletenessAndPhenotypeHits for true tested_negative labels."
+    files:
+      - path: data/raw/impc/genotype-phenotype-assertions-IMPC.csv.gz
+        url: http://ftp.ebi.ac.uk/pub/databases/impc/all-data-releases/release-25.0/results/genotype-phenotype-assertions-IMPC.csv.gz
+        format: csv.gz
+        description: Significant IMPC genotype-to-MP assertions.
+      - path: data/raw/impc/procedureCompletenessAndPhenotypeHits.csv.gz
+        url: http://ftp.ebi.ac.uk/pub/databases/impc/all-data-releases/release-25.0/results/procedureCompletenessAndPhenotypeHits.csv.gz
+        format: csv.gz
+        description: Per-line successful procedures and assayed vs significant top-level MP terms.
+      - path: data/raw/impc/statistical-results-ALL.csv.gz
+        url: http://ftp.ebi.ac.uk/pub/databases/impc/all-data-releases/release-25.0/results/statistical-results-ALL.csv.gz
+        format: csv.gz
+        description: Full IMPC statistical results across parameters and lines.
+
+  - id: mgi
+    name: Mouse Genome Informatics (MGI)
+    version: "2026-11-30"
+    downloaded_at: "2026-11-30"
+    notes: "Headerless .rpt files. MGI_GenePheno.rpt captures literature-curated MP annotations (kept separate from systematic IMPC in labels.tsv); MGI_EntrezGene.rpt maps MGI markers to Entrez GeneID."
+    files:
+      - path: data/raw/mgi/MGI_GenePheno.rpt
+        url: https://www.informatics.jax.org/downloads/reports/MGI_GenePheno.rpt
+        format: rpt
+        description: MGI genotype-to-MP literature assertions.
+      - path: data/raw/mgi/MGI_EntrezGene.rpt
+        url: https://www.informatics.jax.org/downloads/reports/MGI_EntrezGene.rpt
+        format: rpt
+        description: MGI marker to NCBI Entrez GeneID mapping and marker status.
+
+  - id: ontologies
+    name: Reference Ontologies (GO, MP, UBERON)
+    version: "2026-12-03"
+    downloaded_at: "2026-12-03"
+    notes: "Internal OBO data-version headers: go-basic (2026-07-26), mp (2026-11-18), uberon-basic (2026-11-05)."
+    files:
+      - path: data/raw/ontologies/go-basic.obo
+        url: http://purl.obolibrary.org/obo/go/go-basic.obo
+        format: obo
+        description: Gene Ontology basic release (releases/2026-07-26).
+      - path: data/raw/ontologies/mp.obo
+        url: http://purl.obolibrary.org/obo/mp.obo
+        format: obo
+        description: Mammalian Phenotype Ontology (releases/2026-11-18/mp.obo).
+      - path: data/raw/ontologies/uberon-basic.obo
+        url: http://purl.obolibrary.org/obo/uberon/basic.obo
+        format: obo
+        description: Uberon multi-species anatomy ontology basic release (2026-11-05).
+
+  - id: hp2mp_mapping
+    name: Curated HP-to-MP Top-Level Phenotype Mapping
+    version: "1.0"
+    notes: "Version-controlled in git. Maps 101 HP root terms (object_id) to 25 top-level MP classes (subject_id). Note: for rdfs:subClassOf rows, subject_id is the broader MP class and object_id is the HP term (inverted relative to standard direction), so ETL maps HP (object_id) -> MP (subject_id)."
+    files:
+      - path: resources/HP2MP.tsv
+        url: ""
+        format: tsv
+        description: Curated mapping from HP root terms to 25 top-level MP phenotype classes.

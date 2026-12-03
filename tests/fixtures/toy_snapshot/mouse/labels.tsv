@@ -1,0 +1,5 @@
+gene_id	class_id	status	source	source_terms	min_distance
+NCBIGene:12578	MP:0003631	tested_negative	IMPC		
+NCBIGene:12578	MP:0003631	positive	MGI	MP:0003631	0
+NCBIGene:13649	MP:0005385	positive	IMPC	MP:0005385	0
+NCBIGene:22059	MP:0010768	positive	MGI	MP:0010768	0

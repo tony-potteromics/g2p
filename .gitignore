@@ -1,0 +1,29 @@
+# OS & Editors
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Python / uv / Testing / Tooling
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Raw data, generated snapshots, releases, and run outputs
+data/raw/
+data/interim/
+data/snapshots/
+data/releases/
+outputs/
+artifacts/

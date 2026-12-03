@@ -1,0 +1,5 @@
+gene_id	cds_length	num_coding_exons	has_ortholog	orthology_type	n_orthologs	n_in_paralogs	gnomad_pli	gnomad_loeuf	gnomad_lof_oe	gnomad_mis_oe	gnomad_mis_z	gnomad_syn_z	impc_viability	n_pubmed	impc_status	impc_n_procedures_successful	impc_n_top_mp_assayed
+NCBIGene:1029	471	3	true	1:1	1	0	0.82	0.31	0.24	0.75	1.45	-0.12		1850			
+NCBIGene:1956	3633	28	true	1:many	2	0	0.99	0.18	0.12	0.61	2.90	0.10		4200			
+NCBIGene:672	5592	22	false	none	0	0	0.95	0.22	0.16	0.88	0.95	-0.05		3900			
+NCBIGene:7157	1182	10	true	1:1	1	0	0.99	0.14	0.09	0.52	3.80	0.25		9500			

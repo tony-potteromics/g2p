@@ -1,0 +1,5 @@
+human_gene_id	mouse_gene_id	orthology_type	algorithms_match	out_of_algorithms	is_best_human_to_mouse	is_best_mouse_to_human	algorithms
+NCBIGene:1029	NCBIGene:12578	1:1	9	10	true	true	Ensembl Compara|HGNC|OMA|OrthoFinder
+NCBIGene:1956	NCBIGene:13649	1:many	8	10	true	true	Ensembl Compara|OMA|OrthoFinder
+NCBIGene:1956	NCBIGene:244890	1:many	5	10	false	true	Ensembl Compara|OrthoFinder
+NCBIGene:7157	NCBIGene:22059	1:1	10	10	true	true	Ensembl Compara|HGNC|OMA|OrthoFinder

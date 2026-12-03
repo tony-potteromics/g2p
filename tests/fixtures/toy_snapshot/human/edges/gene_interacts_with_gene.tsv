@@ -1,0 +1,3 @@
+source_id	target_id	n_low_throughput	n_high_throughput	n_publications
+NCBIGene:1029	NCBIGene:7157	3	1	4
+NCBIGene:1956	NCBIGene:7157	2	5	6

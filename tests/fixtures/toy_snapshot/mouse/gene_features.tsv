@@ -1,0 +1,6 @@
+gene_id	cds_length	num_coding_exons	has_ortholog	orthology_type	n_orthologs	n_in_paralogs	gnomad_pli	gnomad_loeuf	gnomad_lof_oe	gnomad_mis_oe	gnomad_mis_z	gnomad_syn_z	impc_viability	n_pubmed	impc_status	impc_n_procedures_successful	impc_n_top_mp_assayed
+NCBIGene:12578	507	3	true	1:1	1	0							viable	410	phenotyped	14	18
+NCBIGene:13649	3630	28	true	1:many	1	1							lethal	920	phenotyped	8	12
+NCBIGene:22059	1173	10	true	1:1	1	0								1800	not_phenotyped	0	0
+NCBIGene:244890			true	1:many	1	1							subviable	12	phenotyped	10	15
+NCBIGene:999001			false	none	0	0								0	not_phenotyped	0	0
