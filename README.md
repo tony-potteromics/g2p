@@ -15,9 +15,41 @@ See [SPEC.md](SPEC.md) for the snapshot format and anti-leakage specification, a
 
 ## Quickstart
 
+### 1. Environment & Tests
+
 ```bash
 uv sync
 uv run pytest
 uv run python -m g2p.contract validate tests/fixtures/toy_snapshot
+```
+
+### 2. Download & Validate a Published Snapshot
+
+Pulling a release archive. `unpack` automatically verifies the `.sha256` sidecar and runs full Contract v1 validation:
+
+```bash
+gh release download snapshot-v1.0.0-rc1 -R tony-potteromics/g2p \
+  --dir data/releases --clobber
+
+uv run python -m g2p.contract unpack \
+  data/releases/g2p-snapshot-v1.0.0.tar.gz \
+  -d data/snapshots
+
+# Optional standalone re-validation
+uv run python -m g2p.contract validate data/snapshots/v1.0.0
+```
+
+### 3. Build, Pack & Upload a Snapshot Release
+
+```bash
 uv run python -m g2p.kg build -o data/snapshots/v1.0.0 --snapshot-id g2p-v1.0.0
+
+uv run python -m g2p.contract pack data/snapshots/v1.0.0 \
+  -o data/releases/g2p-snapshot-v1.0.0.tar.gz
+
+gh release create <tag> \
+  data/releases/g2p-snapshot-v1.0.0.tar.gz \
+  data/releases/g2p-snapshot-v1.0.0.tar.gz.sha256 \
+  --target dev \
+  --title "Snapshot <version>"
 ```
