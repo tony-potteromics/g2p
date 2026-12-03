@@ -19,4 +19,5 @@ See [SPEC.md](SPEC.md) for the snapshot format and anti-leakage specification, a
 uv sync
 uv run pytest
 uv run python -m g2p.contract validate tests/fixtures/toy_snapshot
+uv run python -m g2p.kg build -o data/snapshots/v1.0.0 --snapshot-id g2p-v1.0.0
 ```
